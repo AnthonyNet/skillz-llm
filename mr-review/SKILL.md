@@ -1,6 +1,6 @@
 ---
 name: mr-review
-description: Use when the user gives a CyberScore GitLab merge request (URL, !iid) or a branch and asks to analyze the MR, its comments or issue, review it (code review, domain FE/BE review or both) or compare reviews. Invoked as /mr-review <MR|branch> [low|medium|high|xhigh|max] [cr|sp|both] [fe|be] [pt] [test]; MR alone → asks for the options.
+description: Use when the user gives a CyberScore GitLab merge request (URL, !iid) or a branch and asks to analyze the MR, its comments or issue, review it (code review, domain FE/BE review or both) or compare reviews. Invoked as /mr-review <MR|branch> [low|medium|high|xhigh|max] [cr|sp|both] [fe|be] [pt] [test] [mbt]; MR alone → asks for the options.
 ---
 
 # mr-review
@@ -15,15 +15,18 @@ Read MR + comments + issue → run the level's reviewers in parallel → print o
 | level | `low` / `medium` / `high` / `xhigh` / `max`, default `high` — the profile below |
 | `cr` / `sp` / `both` | override the profile's reviewers: `code-review` / domain reviewer(s) / both; the rest stays per level |
 | `fe` / `be` | review one half: diff `-- frontend/` or `-- src/`, that checklist and domain reviewer only; Nepokryto names the other half |
-| `test` | append `## 🧪 Jak ručně otestovat` (numbered browser steps, URL, data to prepare) |
+| `test` | append `## 🧪 Jak ručně otestovat` (numbered browser steps, URL, data to prepare). Every URL is a full SPA URL with the locale prefix (`https://react.php.local/cs/<segment>/<uuid>` — without `/cs/` the SPA bounces to the welcome page, which looks like a logout); records are real uuids from the local DB; a page with no local data says what to seed instead of a placeholder URL |
+| `mbt` | implies `test`; after the report, invoke Skill `manual-browser-test` with that section as the scenario (prepares the browser and hands over one checkpoint) |
 | `pt` | add a `ponytail-review` reviewer (partial file `-pt.md`): `general-purpose` Agent in the background, prompt = "Invoke Skill `ponytail:ponytail-review` on `<base>..<head>`, write in Czech, tag [test]/[kód]/[?], cite lines at HEAD" + the brief |
 
 **Interactive mode.** Only `<MR>` given, nothing else → do a quick probe first, then ask one `AskUserQuestion` call (Czech labels, every option with a description), then run as if those args were typed.
-- **Probe** (seconds, before step 1; a branch argument runs the step-1 epic check first): `glab mr view <iid> -F json 2>/dev/null | jq -r '"\(.title)|\(.source_branch)|\(.target_branch)"'`, `git fetch origin <source> <target> 2>/dev/null`, `git diff --name-only origin/<target>...origin/<source>` → file count and halves (`frontend/` = FE, `src/` = BE, the rest ignored). Every question text starts with the context line, e.g. „!512 Odkazy na hrozby v nové záložce (#1099), 9 souborů, jen FE —“.
+- **Probe** (seconds, before step 1; a branch argument runs the step-1 epic check first): `glab mr view <iid> -F json 2>/dev/null | jq -r '"\(.title)|\(.source_branch)|\(.target_branch)"'`, `git fetch origin <source> <target> 2>/dev/null`, `git diff --name-only origin/<target>...origin/<source>` → file count and halves (`frontend/` = FE, `src/` = BE, the rest ignored); `cat ~/.claude/mr-reviews/<iid or branch>.md 2>/dev/null` → the last round and its head SHA, then `git rev-list --count <that SHA>..origin/<source>` (SHA gone after a rebase → „po rebase“). Every question text starts with the context line, e.g. „!512 Odkazy na hrozby v nové záložce (#1099), 9 souborů, jen FE —“, in round 2+ „!537 … (#1150), 54 souborů, FE — 2. kolo, od minula +12 commitů —“.
+- **Recommended level** (from the probe, its reason in that option's description): round 2+ → `medium` („delta od minulého kola přes `--since`“); else a migration, `security.yaml`, `*Voter*` or a permission/grant file in the diff → `xhigh` („mění migrace / oprávnění“); else ≤ 3 files → `medium`; else `high`. The recommended option goes first.
 - **Questions:**
-  1. *Úroveň* (single), descriptions = depth and relative cost: `high` (Recommended) „code-review + doménový reviewer, ověření 🔴/🟠, Srovnání“ / `low` „1 průchod, max 4 nálezy, bez ověření — nejlevnější“ / `medium` „code-review, plný ledger, ověření 🔴/🟠“ / `xhigh` „doménový reviewer za FE i BE, padající testy k 🔴/🟠 — výrazně dražší“; `max` via Other.
+  1. *Úroveň* (single), descriptions = depth and relative cost: `high` „code-review + doménový reviewer, ověření 🔴/🟠, Srovnání“ / `low` „1 průchod, max 4 nálezy, bez ověření — nejlevnější“ / `medium` „code-review, plný ledger, ověření 🔴/🟠“ / `xhigh` „doménový reviewer za FE i BE, padající testy k 🔴/🟠 — výrazně dražší; nejhlubší `max` zadej přes Jiné“; `max` via Other. Relative cost words only — once `python3 -I cost.py` reports ≥ 5 runs per level, add its median per level („~X USD“) to each description.
   2. *Rozsah* (single) — **only when both halves are touched**: celé MR (Recommended) / jen frontend (`fe`) / jen backend (`be`). One half only → no question, use that half's arg, say so in the header.
-  3. *Revieweři a doplňky* (multi), the level's default stated in the question text („bez zaškrtnutí = výchozí pro úroveň: high → code-review + doménový“): code-review (`cr`) / doménový reviewer (`sp`) / ponytail-review (`pt`) / „Návod k ručnímu otestování“ (`test`; description „na konec očíslované kroky do prohlížeče: URL, data, co má být vidět“) — the `test` option only when FE is touched, labelled „(Recommended)“; BE-only → no `test` option.
+  3. *Revieweři* (single): „Výchozí pro úroveň (Recommended)“ with the default named in its description (e.g. „high → code-review + doménový“) / jen code-review (`cr`) / jen doménový reviewer (`sp`) / oba (`both`).
+  4. *Doplňky* (multi, nothing ticked = none): ponytail-review (`pt`) / „Návod k ručnímu otestování“ (`test`; description „na konec očíslované kroky do prohlížeče: URL s /cs/, uuid z lokální DB, co má být vidět“) / „Po review připravit ruční test v prohlížeči“ (`mbt`; description „spustí manual-browser-test podle návodu“) — `test` and `mbt` only when FE is touched, `test` labelled „(Recommended)“; BE-only → `pt` alone, so ask it as a single yes/no or skip the question.
 Any arg besides `<MR>` → no questions, defaults for the rest.
 
 ## Profiles
@@ -78,7 +81,7 @@ Any arg besides `<MR>` → no questions, defaults for the rest.
    ## Nálezy R<n>
    - 🟠1 `file:line` — <claim> → <fix in one line> `[kód]`
    ```
-   Then one line `Stav: <state file>, report: <report file> — teď můžeš dát /clear.` and the usual practical tip. Never post to GitLab unless the user says so (`glab mr note <iid> -m "$(cat file)"`).
+   Then one line `Stav: <state file>, report: <report file> — teď můžeš dát /clear.` and the usual practical tip. `mbt` → instead of the /clear line, check out the MR head in the user's dev worktree only with a clean tree (else ask), then invoke Skill `manual-browser-test` with the `🧪 Jak ručně otestovat` section as the scenario. Never post to GitLab unless the user says so (`glab mr note <iid> -m "$(cat file)"`).
 
 ## Common mistakes
 

@@ -31,6 +31,7 @@ Po instalaci restartuj Claude Code. Skill se pak zobrazí v nabídce `/`.
 | aktuální Claude Code s vestavěným skillem `code-review` | hlavní reviewer | skill nefunguje |
 | plugin **superpowers** | šablona doménového revieweru (`requesting-code-review/code-reviewer.md`) | chybí doménový reviewer (`sp`, úroveň `high` a výš) |
 | plugin **ponytail** | přepínač `pt` | `pt` nefunguje, zbytek ano |
+| skill **manual-browser-test** v `~/.claude/skills/` | přepínač `mbt` | `mbt` nefunguje, `test` ano |
 | skill **vercel-react-best-practices** v `~/.claude/skills/` | výkonnostní pravidla v bodu 14 FE checklistu | FE review proběhne, jen bez těchto pravidel |
 
 Spouštěj ho z klonu repa CyberScore (`f13-apps/cyberscore`, projekt 681). Skill dělá `git fetch` a zakládá dočasný `git worktree` ve scratchpadu.
@@ -38,10 +39,10 @@ Spouštěj ho z klonu repa CyberScore (`f13-apps/cyberscore`, projekt 681). Skil
 ### Použití
 
 ```
-/mr-review <MR|větev> [low|medium|high|xhigh|max] [cr|sp|both] [fe|be] [pt] [test]
+/mr-review <MR|větev> [low|medium|high|xhigh|max] [cr|sp|both] [fe|be] [pt] [test] [mbt]
 ```
 
-- `/mr-review !512`: když zadáš jen MR, skill se doptá na úroveň, oblast a reviewery.
+- `/mr-review !512`: když zadáš jen MR, skill se doptá na úroveň, oblast, reviewery a doplňky. Úroveň doporučí podle MR (další kolo → `medium`, migrace nebo oprávnění → `xhigh`, do 3 souborů → `medium`, jinak `high`).
 - `/mr-review 512 high test`: plné review s návodem k ručnímu otestování na konci.
 - `/mr-review feat/1150-entity-link-unify low`: review větve. Pokud do ní vedou otevřené MR (epic větev), skill se nejdřív zeptá, který z nich myslíš.
 
@@ -53,7 +54,7 @@ Spouštěj ho z klonu repa CyberScore (`f13-apps/cyberscore`, projekt 681). Skil
 | `xhigh` | jako `high`, doménový reviewer zvlášť pro FE a BE | + padající testy k 🔴/🟠 | výrazně dražší |
 | `max` | jako `xhigh` s `code-review max` + vyvracení každého 🔴 | jako `xhigh` | nejdražší |
 
-Přepínače: `cr` / `sp` / `both` vybírají reviewery, `fe` / `be` omezí review na jednu polovinu, `pt` přidá `ponytail-review` a `test` přidá na konec očíslované kroky pro ruční test v prohlížeči.
+Přepínače: `cr` / `sp` / `both` vybírají reviewery, `fe` / `be` omezí review na jednu polovinu, `pt` přidá `ponytail-review` a `test` přidá na konec očíslované kroky pro ruční test v prohlížeči (URL s jazykovým prefixem `/cs/`, uuid z lokální DB). `mbt` k tomu po review přepne na MR (jen s čistým pracovním stromem) a spustí skill `manual-browser-test`.
 
 ### Co vznikne
 
