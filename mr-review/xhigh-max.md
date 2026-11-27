@@ -1,0 +1,7 @@
+# xhigh / max
+
+Read before launching the reviewers at `xhigh` or `max`.
+
+- **Reviewers:** one domain reviewer per touched area instead of one — FE (diff `-- frontend/`, `checklist-fe.md`, "senior CyberScore React engineer") and BE (`-- src/`, `checklist-be.md`, "senior CyberScore Symfony engineer"); partial reports `<short SHA>-fe.md` / `-be.md`, and `Kdo co našel` gets a column for each. Add to both: "Back every 🔴/🟠 with a failing test where feasible. FE: a colocated Vitest test in the worktree (`npm ci` in `frontend/` once, then `npx vitest run <file>`; host Node v22 vs `.nvmrc` v26 — a SIGSEGV'd worker → rerun the file alone; report the Node version). BE: PHPUnit doesn't run outside the container → the finding stays `[kód]`. Quote the test path and its failure."
+- **`max` refuters**, once every review is in and before the merged report: in one message, one background `general-purpose` Agent (`effort: max`) per 🔴: "Read `<packet>`, then try to refute this finding in `<worktree>`: <finding with file:line>. Answer `vyvráceno` / `potvrzeno` / `nejisté` with file:line evidence." Refuted → out of the tiers, its `Kdo co našel` row says why; `nejisté` → ❓.
+- **`max` finish:** offer to start the manual `php-tests-full` / `frontend-checks-full` jobs of the HEAD pipeline, and start them only on a yes: `glab api projects/681/pipelines/<id>/jobs 2>/dev/null | jq -r '.[] | "\(.name) \(.id) \(.status)"'`, then `glab api -X POST projects/681/jobs/<job id>/play 2>/dev/null`.
